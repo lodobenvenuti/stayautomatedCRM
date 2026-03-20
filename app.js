@@ -1,6 +1,13 @@
 /* =========================================
    StayAutomated CRM — App Logic
+   Supabase-powered persistence
    ========================================= */
+
+// ---- Supabase Config ----
+const SUPABASE_URL = 'https://veeipbvmsvugmilokxne.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZlZWlwYnZtc3Z1Z21pbG9reG5lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM5NTE2ODYsImV4cCI6MjA4OTUyNzY4Nn0.4tUvBlMwUtN4vWVDy3o2XgRplexmfHo-gMIXlYh3bqo';
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ---- Pipeline Stage Definitions ----
 const STAGES = [
@@ -17,32 +24,152 @@ let deals = [];
 let draggedDealId = null;
 let dragGhost = null;
 
-// ---- Persistence ----
-const STORAGE_KEY = 'stayautomated_crm_deals';
+// ---- Supabase Persistence ----
 
-function loadDeals() {
-  try {
-    const data = localStorage.getItem(STORAGE_KEY);
-    if (data) {
-      deals = JSON.parse(data);
-    } else {
-      deals = getSampleDeals();
-      saveDeals();
-    }
-  } catch {
-    deals = getSampleDeals();
+async function loadDeals() {
+  const { data, error } = await supabase
+    .from('deals')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Failed to load deals:', error.message);
+    showToast('Failed to load deals from database', 'error');
+    return;
   }
+
+  if (data.length === 0) {
+    // Seed sample deals on first load
+    await seedSampleDeals();
+    return;
+  }
+
+  deals = data.map(mapFromDb);
+  render();
 }
 
-function saveDeals() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(deals));
+async function seedSampleDeals() {
+  const samples = getSampleDeals();
+  const rows = samples.map(mapToDb);
+
+  const { data, error } = await supabase
+    .from('deals')
+    .insert(rows)
+    .select();
+
+  if (error) {
+    console.error('Failed to seed deals:', error.message);
+    showToast('Failed to seed sample deals', 'error');
+    return;
+  }
+
+  deals = data.map(mapFromDb);
+  render();
+}
+
+async function createDealInDb(dealData) {
+  const row = mapToDb(dealData);
+  const { data, error } = await supabase
+    .from('deals')
+    .insert(row)
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Failed to create deal:', error.message);
+    showToast('Failed to save deal', 'error');
+    return null;
+  }
+
+  return mapFromDb(data);
+}
+
+async function updateDealInDb(id, updates) {
+  const row = mapToDb(updates);
+  delete row.created_at;
+
+  const { error } = await supabase
+    .from('deals')
+    .update(row)
+    .eq('id', id);
+
+  if (error) {
+    console.error('Failed to update deal:', error.message);
+    showToast('Failed to update deal', 'error');
+    return false;
+  }
+
+  return true;
+}
+
+async function deleteDealInDb(id) {
+  const { error } = await supabase
+    .from('deals')
+    .delete()
+    .eq('id', id);
+
+  if (error) {
+    console.error('Failed to delete deal:', error.message);
+    showToast('Failed to delete deal', 'error');
+    return false;
+  }
+
+  return true;
+}
+
+// Map between JS camelCase and Supabase snake_case
+function mapFromDb(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    value: row.value || 0,
+    stage: row.stage,
+    contact: row.contact || '',
+    company: row.company || '',
+    expectedClose: row.expected_close || '',
+    notes: row.notes || '',
+    priority: row.priority || 'medium',
+    createdAt: row.created_at,
+  };
+}
+
+function mapToDb(deal) {
+  const row = {
+    name: deal.name,
+    value: deal.value || 0,
+    stage: deal.stage,
+    contact: deal.contact || '',
+    company: deal.company || '',
+    expected_close: deal.expectedClose || null,
+    notes: deal.notes || '',
+    priority: deal.priority || 'medium',
+  };
+  if (deal.id) row.id = deal.id;
+  if (deal.createdAt) row.created_at = deal.createdAt;
+  return row;
+}
+
+// ---- Toast Notifications ----
+function showToast(message, type = 'info') {
+  const existing = document.querySelector('.toast');
+  if (existing) existing.remove();
+
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+  document.body.appendChild(toast);
+
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 300);
+  }, 3000);
 }
 
 // ---- Sample Data ----
 function getSampleDeals() {
   return [
     {
-      id: generateId(),
       name: 'Acme Corp — Enterprise Plan',
       value: 48000,
       stage: 'negotiation',
@@ -54,7 +181,6 @@ function getSampleDeals() {
       createdAt: '2026-03-01T10:00:00Z',
     },
     {
-      id: generateId(),
       name: 'TechFlow — Annual License',
       value: 24000,
       stage: 'proposal',
@@ -66,7 +192,6 @@ function getSampleDeals() {
       createdAt: '2026-03-05T14:00:00Z',
     },
     {
-      id: generateId(),
       name: 'StartupXYZ — Starter',
       value: 6000,
       stage: 'qualified',
@@ -78,7 +203,6 @@ function getSampleDeals() {
       createdAt: '2026-03-10T09:00:00Z',
     },
     {
-      id: generateId(),
       name: 'GlobalRetail — Platform',
       value: 120000,
       stage: 'lead',
@@ -90,7 +214,6 @@ function getSampleDeals() {
       createdAt: '2026-03-12T16:00:00Z',
     },
     {
-      id: generateId(),
       name: 'MediaPro — Team Plan',
       value: 15000,
       stage: 'lead',
@@ -102,7 +225,6 @@ function getSampleDeals() {
       createdAt: '2026-03-14T11:00:00Z',
     },
     {
-      id: generateId(),
       name: 'FinanceHub — Custom',
       value: 85000,
       stage: 'qualified',
@@ -114,7 +236,6 @@ function getSampleDeals() {
       createdAt: '2026-03-08T13:00:00Z',
     },
     {
-      id: generateId(),
       name: 'CloudBase — Pro',
       value: 32000,
       stage: 'proposal',
@@ -126,7 +247,6 @@ function getSampleDeals() {
       createdAt: '2026-03-06T08:00:00Z',
     },
     {
-      id: generateId(),
       name: 'DataSync — Enterprise',
       value: 67000,
       stage: 'closed-won',
@@ -138,7 +258,6 @@ function getSampleDeals() {
       createdAt: '2026-02-20T10:00:00Z',
     },
     {
-      id: generateId(),
       name: 'QuickShip — Basic',
       value: 4500,
       stage: 'closed-lost',
@@ -153,10 +272,6 @@ function getSampleDeals() {
 }
 
 // ---- Utilities ----
-function generateId() {
-  return 'deal_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-}
-
 function formatCurrency(value) {
   if (!value && value !== 0) return '';
   return '$' + Number(value).toLocaleString('en-US');
@@ -279,7 +394,7 @@ function createDealCard(deal) {
   `;
 
   // Click to edit
-  card.addEventListener('click', (e) => {
+  card.addEventListener('click', () => {
     if (card.classList.contains('dragging')) return;
     openDealModal(deal.id);
   });
@@ -305,11 +420,9 @@ function handleDragStart(e) {
   draggedDealId = card.dataset.dealId;
   card.classList.add('dragging');
 
-  // Set drag image
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', draggedDealId);
 
-  // Create a custom ghost
   dragGhost = card.cloneNode(true);
   dragGhost.classList.remove('dragging');
   dragGhost.classList.add('deal-card-ghost');
@@ -325,13 +438,11 @@ function handleDragEnd(e) {
   if (card) card.classList.remove('dragging');
   draggedDealId = null;
 
-  // Clean up ghost
   if (dragGhost) {
     dragGhost.remove();
     dragGhost = null;
   }
 
-  // Remove all drag-over states
   document.querySelectorAll('.stage-cards.drag-over').forEach(el => {
     el.classList.remove('drag-over');
   });
@@ -344,19 +455,17 @@ function handleDragOver(e) {
 
 function handleDragEnter(e) {
   e.preventDefault();
-  const container = e.currentTarget;
-  container.classList.add('drag-over');
+  e.currentTarget.classList.add('drag-over');
 }
 
 function handleDragLeave(e) {
   const container = e.currentTarget;
-  // Only remove if we actually left the container
   if (!container.contains(e.relatedTarget)) {
     container.classList.remove('drag-over');
   }
 }
 
-function handleDrop(e) {
+async function handleDrop(e) {
   e.preventDefault();
   const container = e.currentTarget;
   container.classList.remove('drag-over');
@@ -368,9 +477,16 @@ function handleDrop(e) {
 
   const deal = deals.find(d => d.id === dealId);
   if (deal && deal.stage !== newStage) {
+    const oldStage = deal.stage;
     deal.stage = newStage;
-    saveDeals();
-    render();
+    render(); // Optimistic UI update
+
+    const success = await updateDealInDb(dealId, { stage: newStage });
+    if (!success) {
+      // Rollback on failure
+      deal.stage = oldStage;
+      render();
+    }
   }
 }
 
@@ -383,14 +499,12 @@ function openDealModal(dealId) {
 
   form.reset();
 
-  // Populate stage select
   const stageSelect = document.getElementById('dealStage');
   stageSelect.innerHTML = STAGES.map(s =>
     `<option value="${s.id}">${s.name}</option>`
   ).join('');
 
   if (dealId) {
-    // Edit mode
     const deal = deals.find(d => d.id === dealId);
     if (!deal) return;
 
@@ -409,12 +523,10 @@ function openDealModal(dealId) {
 
     deleteBtn.style.display = 'inline-flex';
   } else {
-    // Create mode
     title.textContent = 'New Deal';
     document.getElementById('dealId').value = '';
     deleteBtn.style.display = 'none';
 
-    // Default to today + 30 days
     const defaultClose = new Date();
     defaultClose.setDate(defaultClose.getDate() + 30);
     document.getElementById('dealExpectedClose').value = defaultClose.toISOString().split('T')[0];
@@ -428,8 +540,12 @@ function closeDealModal() {
   document.getElementById('modalOverlay').classList.remove('active');
 }
 
-function saveDeal(e) {
+async function saveDeal(e) {
   e.preventDefault();
+
+  const saveBtn = document.getElementById('saveDealBtn');
+  saveBtn.disabled = true;
+  saveBtn.textContent = 'Saving...';
 
   const id = document.getElementById('dealId').value;
   const dealData = {
@@ -443,34 +559,50 @@ function saveDeal(e) {
     priority: document.querySelector('input[name="priority"]:checked')?.value || 'medium',
   };
 
-  if (!dealData.name) return;
+  if (!dealData.name) {
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'Save Deal';
+    return;
+  }
 
   if (id) {
     // Update existing
-    const index = deals.findIndex(d => d.id === id);
-    if (index !== -1) {
-      deals[index] = { ...deals[index], ...dealData };
+    const success = await updateDealInDb(id, dealData);
+    if (success) {
+      const index = deals.findIndex(d => d.id === id);
+      if (index !== -1) {
+        deals[index] = { ...deals[index], ...dealData };
+      }
     }
   } else {
     // Create new
-    deals.unshift({
-      id: generateId(),
-      ...dealData,
-      createdAt: new Date().toISOString(),
-    });
+    const newDeal = await createDealInDb(dealData);
+    if (newDeal) {
+      deals.unshift(newDeal);
+    }
   }
 
-  saveDeals();
+  saveBtn.disabled = false;
+  saveBtn.textContent = 'Save Deal';
   closeDealModal();
   render();
 }
 
-function deleteDeal() {
+async function deleteDeal() {
   const id = document.getElementById('dealId').value;
   if (!id) return;
 
-  deals = deals.filter(d => d.id !== id);
-  saveDeals();
+  const deleteBtn = document.getElementById('deleteDealBtn');
+  deleteBtn.disabled = true;
+  deleteBtn.textContent = 'Deleting...';
+
+  const success = await deleteDealInDb(id);
+  if (success) {
+    deals = deals.filter(d => d.id !== id);
+  }
+
+  deleteBtn.disabled = false;
+  deleteBtn.textContent = 'Delete';
   closeDealModal();
   render();
 }
@@ -482,31 +614,47 @@ function handleSearch() {
   searchTimeout = setTimeout(render, 200);
 }
 
+// ---- Realtime Subscription ----
+function subscribeToChanges() {
+  supabase
+    .channel('deals-changes')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'deals' }, (payload) => {
+      if (payload.eventType === 'INSERT') {
+        const newDeal = mapFromDb(payload.new);
+        if (!deals.find(d => d.id === newDeal.id)) {
+          deals.unshift(newDeal);
+          render();
+        }
+      } else if (payload.eventType === 'UPDATE') {
+        const updated = mapFromDb(payload.new);
+        const index = deals.findIndex(d => d.id === updated.id);
+        if (index !== -1) {
+          deals[index] = updated;
+          render();
+        }
+      } else if (payload.eventType === 'DELETE') {
+        deals = deals.filter(d => d.id !== payload.old.id);
+        render();
+      }
+    })
+    .subscribe();
+}
+
 // ---- Event Listeners ----
-document.addEventListener('DOMContentLoaded', () => {
-  loadDeals();
-  render();
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadDeals();
+  subscribeToChanges();
 
-  // New deal button
   document.getElementById('addDealBtn').addEventListener('click', () => openDealModal(null));
-
-  // Form submit
   document.getElementById('dealForm').addEventListener('submit', saveDeal);
-
-  // Cancel / Close
   document.getElementById('cancelBtn').addEventListener('click', closeDealModal);
   document.getElementById('modalClose').addEventListener('click', closeDealModal);
   document.getElementById('modalOverlay').addEventListener('click', (e) => {
     if (e.target === e.currentTarget) closeDealModal();
   });
-
-  // Delete
   document.getElementById('deleteDealBtn').addEventListener('click', deleteDeal);
-
-  // Search
   document.getElementById('searchInput').addEventListener('input', handleSearch);
 
-  // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeDealModal();
     if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !isInputFocused()) {
