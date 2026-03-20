@@ -41,3 +41,39 @@ create policy "Allow public delete access"
 
 -- 4. Enable realtime for the deals table
 alter publication supabase_realtime add table public.deals;
+
+-- =========================================
+-- Contacts Table
+-- =========================================
+
+-- 5. Create the contacts table
+create table if not exists public.contacts (
+  id          uuid primary key default gen_random_uuid(),
+  first_name  text not null,
+  last_name   text not null,
+  email       text default '',
+  phone       text default '',
+  company     text default '',
+  title       text default '',
+  notes       text default '',
+  created_at  timestamptz default now()
+);
+
+-- 6. Enable Row Level Security
+alter table public.contacts enable row level security;
+
+-- 7. Allow public read/write access
+create policy "Allow public read contacts"
+  on public.contacts for select using (true);
+
+create policy "Allow public insert contacts"
+  on public.contacts for insert with check (true);
+
+create policy "Allow public update contacts"
+  on public.contacts for update using (true);
+
+create policy "Allow public delete contacts"
+  on public.contacts for delete using (true);
+
+-- 8. Enable realtime for contacts
+alter publication supabase_realtime add table public.contacts;

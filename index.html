@@ -23,37 +23,68 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           <span>Contacts</span>
         </a>
-        <a href="#" class="nav-item" data-view="companies">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
-          <span>Companies</span>
-        </a>
       </nav>
     </aside>
 
     <!-- Main Content -->
     <main class="main">
-      <!-- Top Bar -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <h1 class="page-title">Deals</h1>
-          <span class="deal-count" id="dealCount">0 deals</span>
-          <span class="deal-value" id="totalValue">$0</span>
-        </div>
-        <div class="topbar-right">
-          <div class="search-box">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-            <input type="text" id="searchInput" placeholder="Search deals..." />
+      <!-- Deals View -->
+      <div id="dealsView" class="view active-view">
+        <header class="topbar">
+          <div class="topbar-left">
+            <h1 class="page-title">Deals</h1>
+            <span class="deal-count" id="dealCount">0 deals</span>
+            <span class="deal-value" id="totalValue">$0</span>
           </div>
-          <button class="btn btn-primary" id="addDealBtn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            New Deal
-          </button>
-        </div>
-      </header>
+          <div class="topbar-right">
+            <div class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input type="text" id="searchInput" placeholder="Search deals..." />
+            </div>
+            <button class="btn btn-primary" id="addDealBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              New Deal
+            </button>
+          </div>
+        </header>
+        <div class="pipeline" id="pipeline"></div>
+      </div>
 
-      <!-- Pipeline Board -->
-      <div class="pipeline" id="pipeline">
-        <!-- Columns rendered by JS -->
+      <!-- Contacts View -->
+      <div id="contactsView" class="view">
+        <header class="topbar">
+          <div class="topbar-left">
+            <h1 class="page-title">Contacts</h1>
+            <span class="deal-count" id="contactCount">0 contacts</span>
+          </div>
+          <div class="topbar-right">
+            <div class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input type="text" id="contactSearchInput" placeholder="Search contacts..." />
+            </div>
+            <button class="btn btn-primary" id="addContactBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              New Contact
+            </button>
+          </div>
+        </header>
+        <div class="contacts-table-wrapper">
+          <table class="contacts-table" id="contactsTable">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Company</th>
+                <th>Title</th>
+                <th>Added</th>
+              </tr>
+            </thead>
+            <tbody id="contactsBody">
+            </tbody>
+          </table>
+          <div class="empty-state" id="contactsEmpty" style="display:none;">No contacts yet</div>
+        </div>
       </div>
     </main>
   </div>
@@ -124,6 +155,58 @@
           <div class="modal-footer-right">
             <button type="button" class="btn btn-secondary" id="cancelBtn">Cancel</button>
             <button type="submit" class="btn btn-primary" id="saveDealBtn">Save Deal</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Contact Modal -->
+  <div class="modal-overlay" id="contactModalOverlay">
+    <div class="modal" id="contactModal">
+      <div class="modal-header">
+        <h2 id="contactModalTitle">New Contact</h2>
+        <button class="modal-close" id="contactModalClose">&times;</button>
+      </div>
+      <form id="contactForm" class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="contactFirstName">First Name *</label>
+            <input type="text" id="contactFirstName" required placeholder="First name" />
+          </div>
+          <div class="form-group">
+            <label for="contactLastName">Last Name *</label>
+            <input type="text" id="contactLastName" required placeholder="Last name" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="contactEmail">Email</label>
+          <input type="email" id="contactEmail" placeholder="email@example.com" />
+        </div>
+        <div class="form-group">
+          <label for="contactPhone">Phone</label>
+          <input type="tel" id="contactPhone" placeholder="+1 (555) 000-0000" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="contactCompany">Company</label>
+            <input type="text" id="contactCompany" placeholder="Company name" />
+          </div>
+          <div class="form-group">
+            <label for="contactTitle">Title</label>
+            <input type="text" id="contactTitle" placeholder="Job title" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="contactNotes">Notes</label>
+          <textarea id="contactNotes" rows="3" placeholder="Add any notes..."></textarea>
+        </div>
+        <input type="hidden" id="contactId" />
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="deleteContactBtn" style="display:none;">Delete</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-secondary" id="contactCancelBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="saveContactBtn">Save Contact</button>
           </div>
         </div>
       </form>

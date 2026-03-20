@@ -21,6 +21,8 @@ const STAGES = [
 
 // ---- State ----
 let deals = [];
+let contacts = [];
+let currentView = 'deals';
 let draggedDealId = null;
 let dragGhost = null;
 
@@ -642,9 +644,20 @@ function subscribeToChanges() {
 
 // ---- Event Listeners ----
 document.addEventListener('DOMContentLoaded', async () => {
-  await loadDeals();
+  // Load both datasets
+  await Promise.all([loadDeals(), loadContacts()]);
   subscribeToChanges();
+  subscribeToContactChanges();
 
+  // View switching
+  document.querySelectorAll('.nav-item[data-view]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      switchView(el.dataset.view);
+    });
+  });
+
+  // Deals events
   document.getElementById('addDealBtn').addEventListener('click', () => openDealModal(null));
   document.getElementById('dealForm').addEventListener('submit', saveDeal);
   document.getElementById('cancelBtn').addEventListener('click', closeDealModal);
@@ -655,11 +668,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('deleteDealBtn').addEventListener('click', deleteDeal);
   document.getElementById('searchInput').addEventListener('input', handleSearch);
 
+  // Contacts events
+  document.getElementById('addContactBtn').addEventListener('click', () => openContactModal(null));
+  document.getElementById('contactForm').addEventListener('submit', saveContact);
+  document.getElementById('contactCancelBtn').addEventListener('click', closeContactModal);
+  document.getElementById('contactModalClose').addEventListener('click', closeContactModal);
+  document.getElementById('contactModalOverlay').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeContactModal();
+  });
+  document.getElementById('deleteContactBtn').addEventListener('click', deleteContact);
+  document.getElementById('contactSearchInput').addEventListener('input', handleContactSearch);
+
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeDealModal();
+    if (e.key === 'Escape') {
+      closeDealModal();
+      closeContactModal();
+    }
     if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !isInputFocused()) {
       e.preventDefault();
-      openDealModal(null);
+      if (currentView === 'deals') openDealModal(null);
+      else if (currentView === 'contacts') openContactModal(null);
     }
   });
 });
@@ -667,4 +695,346 @@ document.addEventListener('DOMContentLoaded', async () => {
 function isInputFocused() {
   const active = document.activeElement;
   return active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
+}
+
+// =========================================
+// VIEW SWITCHING
+// =========================================
+
+function switchView(view) {
+  currentView = view;
+
+  // Update sidebar
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.view === view);
+  });
+
+  // Update views
+  document.querySelectorAll('.view').forEach(el => {
+    el.classList.remove('active-view');
+  });
+
+  if (view === 'deals') {
+    document.getElementById('dealsView').classList.add('active-view');
+  } else if (view === 'contacts') {
+    document.getElementById('contactsView').classList.add('active-view');
+    renderContacts();
+  }
+}
+
+// =========================================
+// CONTACTS — Supabase Persistence
+// =========================================
+
+function contactFromDb(row) {
+  return {
+    id: row.id,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    email: row.email || '',
+    phone: row.phone || '',
+    company: row.company || '',
+    title: row.title || '',
+    notes: row.notes || '',
+    createdAt: row.created_at,
+  };
+}
+
+function contactToDb(c) {
+  const row = {
+    first_name: c.firstName,
+    last_name: c.lastName,
+    email: c.email || '',
+    phone: c.phone || '',
+    company: c.company || '',
+    title: c.title || '',
+    notes: c.notes || '',
+  };
+  if (c.id) row.id = c.id;
+  if (c.createdAt) row.created_at = c.createdAt;
+  return row;
+}
+
+async function loadContacts() {
+  const { data, error } = await supabase
+    .from('contacts')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Failed to load contacts:', error.message);
+    showToast('Failed to load contacts', 'error');
+    return;
+  }
+
+  if (data.length === 0) {
+    await seedSampleContacts();
+    return;
+  }
+
+  contacts = data.map(contactFromDb);
+  renderContacts();
+}
+
+async function seedSampleContacts() {
+  const samples = [
+    { firstName: 'Sarah', lastName: 'Chen', email: 'sarah@acmecorp.com', phone: '+1 (415) 555-0101', company: 'Acme Corp', title: 'VP of Engineering', notes: 'Key decision maker for enterprise deal.' },
+    { firstName: 'Marcus', lastName: 'Johnson', email: 'marcus@techflow.io', phone: '+1 (628) 555-0202', company: 'TechFlow Inc', title: 'CTO', notes: 'Prefers email communication.' },
+    { firstName: 'Emma', lastName: 'Wilson', email: 'emma@startupxyz.com', phone: '+1 (510) 555-0303', company: 'StartupXYZ', title: 'Founder & CEO', notes: '' },
+    { firstName: 'David', lastName: 'Park', email: 'david@globalretail.com', phone: '+1 (212) 555-0404', company: 'GlobalRetail Co', title: 'Head of Procurement', notes: 'Inbound lead from website.' },
+    { firstName: 'Lisa', lastName: 'Torres', email: 'lisa@mediapro.co', phone: '+1 (323) 555-0505', company: 'MediaPro', title: 'Marketing Director', notes: '' },
+    { firstName: 'James', lastName: 'Wright', email: 'james@financehub.com', phone: '+1 (617) 555-0606', company: 'FinanceHub Ltd', title: 'CTO', notes: 'Needs custom SSO integration.' },
+    { firstName: 'Amy', lastName: 'Nguyen', email: 'amy@cloudbase.io', phone: '+1 (408) 555-0707', company: 'CloudBase', title: 'Engineering Manager', notes: 'Evaluating multiple vendors.' },
+    { firstName: 'Robert', lastName: 'Kim', email: 'robert@datasync.com', phone: '+1 (650) 555-0808', company: 'DataSync Inc', title: 'VP of Sales', notes: 'Signed deal, starting onboarding.' },
+  ];
+
+  const rows = samples.map(contactToDb);
+  const { data, error } = await supabase.from('contacts').insert(rows).select();
+
+  if (error) {
+    console.error('Failed to seed contacts:', error.message);
+    showToast('Failed to seed contacts', 'error');
+    return;
+  }
+
+  contacts = data.map(contactFromDb);
+  renderContacts();
+}
+
+async function createContactInDb(contactData) {
+  const row = contactToDb(contactData);
+  const { data, error } = await supabase.from('contacts').insert(row).select().single();
+
+  if (error) {
+    console.error('Failed to create contact:', error.message);
+    showToast('Failed to save contact', 'error');
+    return null;
+  }
+
+  return contactFromDb(data);
+}
+
+async function updateContactInDb(id, updates) {
+  const row = contactToDb(updates);
+  delete row.created_at;
+
+  const { error } = await supabase.from('contacts').update(row).eq('id', id);
+
+  if (error) {
+    console.error('Failed to update contact:', error.message);
+    showToast('Failed to update contact', 'error');
+    return false;
+  }
+
+  return true;
+}
+
+async function deleteContactInDb(id) {
+  const { error } = await supabase.from('contacts').delete().eq('id', id);
+
+  if (error) {
+    console.error('Failed to delete contact:', error.message);
+    showToast('Failed to delete contact', 'error');
+    return false;
+  }
+
+  return true;
+}
+
+// =========================================
+// CONTACTS — Rendering
+// =========================================
+
+function renderContacts() {
+  const searchTerm = document.getElementById('contactSearchInput').value.toLowerCase().trim();
+  const tbody = document.getElementById('contactsBody');
+  const emptyEl = document.getElementById('contactsEmpty');
+  const table = document.getElementById('contactsTable');
+
+  const filtered = searchTerm
+    ? contacts.filter(c =>
+        (c.firstName + ' ' + c.lastName).toLowerCase().includes(searchTerm) ||
+        c.email.toLowerCase().includes(searchTerm) ||
+        c.company.toLowerCase().includes(searchTerm) ||
+        c.title.toLowerCase().includes(searchTerm)
+      )
+    : contacts;
+
+  document.getElementById('contactCount').textContent = `${contacts.length} contact${contacts.length !== 1 ? 's' : ''}`;
+
+  tbody.innerHTML = '';
+
+  if (filtered.length === 0) {
+    table.style.display = 'none';
+    emptyEl.style.display = 'flex';
+    emptyEl.textContent = searchTerm ? 'No matches' : 'No contacts yet';
+    return;
+  }
+
+  table.style.display = '';
+  emptyEl.style.display = 'none';
+
+  filtered.forEach(contact => {
+    const fullName = contact.firstName + ' ' + contact.lastName;
+    const tr = document.createElement('tr');
+    tr.dataset.contactId = contact.id;
+    tr.innerHTML = `
+      <td>
+        <div class="contact-name-cell">
+          <div class="contact-avatar">${getInitials(fullName)}</div>
+          <span>${escapeHtml(fullName)}</span>
+        </div>
+      </td>
+      <td class="contact-email">${escapeHtml(contact.email)}</td>
+      <td class="contact-phone">${escapeHtml(contact.phone)}</td>
+      <td class="contact-company-cell">${escapeHtml(contact.company)}</td>
+      <td class="contact-title-cell">${escapeHtml(contact.title)}</td>
+      <td class="contact-date-cell">${formatContactDate(contact.createdAt)}</td>
+    `;
+    tr.addEventListener('click', () => openContactModal(contact.id));
+    tbody.appendChild(tr);
+  });
+}
+
+function formatContactDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// =========================================
+// CONTACTS — Modal / CRUD
+// =========================================
+
+function openContactModal(contactId) {
+  const modal = document.getElementById('contactModalOverlay');
+  const form = document.getElementById('contactForm');
+  const title = document.getElementById('contactModalTitle');
+  const deleteBtn = document.getElementById('deleteContactBtn');
+
+  form.reset();
+
+  if (contactId) {
+    const contact = contacts.find(c => c.id === contactId);
+    if (!contact) return;
+
+    title.textContent = 'Edit Contact';
+    document.getElementById('contactId').value = contact.id;
+    document.getElementById('contactFirstName').value = contact.firstName;
+    document.getElementById('contactLastName').value = contact.lastName;
+    document.getElementById('contactEmail').value = contact.email;
+    document.getElementById('contactPhone').value = contact.phone;
+    document.getElementById('contactCompany').value = contact.company;
+    document.getElementById('contactTitle').value = contact.title;
+    document.getElementById('contactNotes').value = contact.notes;
+    deleteBtn.style.display = 'inline-flex';
+  } else {
+    title.textContent = 'New Contact';
+    document.getElementById('contactId').value = '';
+    deleteBtn.style.display = 'none';
+  }
+
+  modal.classList.add('active');
+  setTimeout(() => document.getElementById('contactFirstName').focus(), 100);
+}
+
+function closeContactModal() {
+  document.getElementById('contactModalOverlay').classList.remove('active');
+}
+
+async function saveContact(e) {
+  e.preventDefault();
+
+  const saveBtn = document.getElementById('saveContactBtn');
+  saveBtn.disabled = true;
+  saveBtn.textContent = 'Saving...';
+
+  const id = document.getElementById('contactId').value;
+  const contactData = {
+    firstName: document.getElementById('contactFirstName').value.trim(),
+    lastName: document.getElementById('contactLastName').value.trim(),
+    email: document.getElementById('contactEmail').value.trim(),
+    phone: document.getElementById('contactPhone').value.trim(),
+    company: document.getElementById('contactCompany').value.trim(),
+    title: document.getElementById('contactTitle').value.trim(),
+    notes: document.getElementById('contactNotes').value.trim(),
+  };
+
+  if (!contactData.firstName || !contactData.lastName) {
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'Save Contact';
+    return;
+  }
+
+  if (id) {
+    const success = await updateContactInDb(id, contactData);
+    if (success) {
+      const index = contacts.findIndex(c => c.id === id);
+      if (index !== -1) {
+        contacts[index] = { ...contacts[index], ...contactData };
+      }
+    }
+  } else {
+    const newContact = await createContactInDb(contactData);
+    if (newContact) {
+      contacts.unshift(newContact);
+    }
+  }
+
+  saveBtn.disabled = false;
+  saveBtn.textContent = 'Save Contact';
+  closeContactModal();
+  renderContacts();
+}
+
+async function deleteContact() {
+  const id = document.getElementById('contactId').value;
+  if (!id) return;
+
+  const deleteBtn = document.getElementById('deleteContactBtn');
+  deleteBtn.disabled = true;
+  deleteBtn.textContent = 'Deleting...';
+
+  const success = await deleteContactInDb(id);
+  if (success) {
+    contacts = contacts.filter(c => c.id !== id);
+  }
+
+  deleteBtn.disabled = false;
+  deleteBtn.textContent = 'Delete';
+  closeContactModal();
+  renderContacts();
+}
+
+// ---- Contacts Search ----
+let contactSearchTimeout;
+function handleContactSearch() {
+  clearTimeout(contactSearchTimeout);
+  contactSearchTimeout = setTimeout(renderContacts, 200);
+}
+
+// ---- Contacts Realtime ----
+function subscribeToContactChanges() {
+  supabase
+    .channel('contacts-changes')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'contacts' }, (payload) => {
+      if (payload.eventType === 'INSERT') {
+        const newContact = contactFromDb(payload.new);
+        if (!contacts.find(c => c.id === newContact.id)) {
+          contacts.unshift(newContact);
+          renderContacts();
+        }
+      } else if (payload.eventType === 'UPDATE') {
+        const updated = contactFromDb(payload.new);
+        const index = contacts.findIndex(c => c.id === updated.id);
+        if (index !== -1) {
+          contacts[index] = updated;
+          renderContacts();
+        }
+      } else if (payload.eventType === 'DELETE') {
+        contacts = contacts.filter(c => c.id !== payload.old.id);
+        renderContacts();
+      }
+    })
+    .subscribe();
 }
