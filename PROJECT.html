@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>StayAutomated CRM — Project Guide</title>
+<style>
+  @media print { body { margin: 0.5in; } }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 24px; color: #1a1a2e; line-height: 1.65; font-size: 14px; }
+  h1 { font-size: 26px; border-bottom: 2px solid #6366f1; padding-bottom: 8px; margin-bottom: 24px; }
+  h2 { font-size: 19px; margin-top: 32px; color: #6366f1; }
+  h3 { font-size: 15px; margin-top: 20px; }
+  code { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+  pre { background: #f3f4f6; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 12px; border: 1px solid #e5e7eb; }
+  th { background: #f3f4f6; font-weight: 600; }
+  ul, ol { padding-left: 24px; }
+  li { margin-bottom: 4px; }
+  strong { font-weight: 650; }
+  hr { border: none; border-top: 1px solid #e5e7eb; margin: 24px 0; }
+</style>
+</head>
+<body>
+
+<h1>StayAutomated CRM — Project Guide</h1>
+
+<h2>Stack</h2>
+<ul>
+  <li><strong>Frontend</strong>: Vanilla HTML, CSS, JavaScript (no framework, no build step)</li>
+  <li><strong>Backend</strong>: Supabase (Postgres + Realtime + REST API)</li>
+  <li><strong>CDN</strong>: Supabase JS client loaded via <code>&lt;script&gt;</code> tag</li>
+  <li><strong>Hosting</strong>: Static files — open <code>index.html</code> in a browser</li>
+</ul>
+
+<h2>File Structure</h2>
+<pre><code>├── index.html          # App shell — sidebar, views, modals
+├── app.js              # All application logic (CRUD, rendering, events)
+├── styles.css          # Full design system (Attio-inspired)
+├── supabase-setup.sql  # SQL to create tables, RLS policies, realtime
+└── PROJECT.md          # Markdown version of this document</code></pre>
+
+<h2>Supabase Configuration</h2>
+<ul>
+  <li><strong>URL</strong>: <code>https://veeipbvmsvugmilokxne.supabase.co</code></li>
+  <li><strong>Anon Key</strong>: Set in <code>app.js</code> lines 7–8</li>
+  <li><strong>Client</strong>: Initialized at <code>app.js</code> line 10 via <code>window.supabase.createClient()</code></li>
+</ul>
+
+<h3>Tables</h3>
+
+<p><strong>deals</strong></p>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Default</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>uuid (PK)</td><td>gen_random_uuid()</td></tr>
+    <tr><td>name</td><td>text NOT NULL</td><td></td></tr>
+    <tr><td>value</td><td>numeric</td><td>0</td></tr>
+    <tr><td>stage</td><td>text NOT NULL</td><td>'lead'</td></tr>
+    <tr><td>contact</td><td>text</td><td>''</td></tr>
+    <tr><td>company</td><td>text</td><td>''</td></tr>
+    <tr><td>expected_close</td><td>date</td><td>null</td></tr>
+    <tr><td>notes</td><td>text</td><td>''</td></tr>
+    <tr><td>priority</td><td>text</td><td>'medium'</td></tr>
+    <tr><td>created_at</td><td>timestamptz</td><td>now()</td></tr>
+  </tbody>
+</table>
+
+<p><strong>contacts</strong></p>
+<table>
+  <thead><tr><th>Column</th><th>Type</th><th>Default</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>uuid (PK)</td><td>gen_random_uuid()</td></tr>
+    <tr><td>first_name</td><td>text NOT NULL</td><td></td></tr>
+    <tr><td>last_name</td><td>text NOT NULL</td><td></td></tr>
+    <tr><td>email</td><td>text</td><td>''</td></tr>
+    <tr><td>phone</td><td>text</td><td>''</td></tr>
+    <tr><td>company</td><td>text</td><td>''</td></tr>
+    <tr><td>title</td><td>text</td><td>''</td></tr>
+    <tr><td>notes</td><td>text</td><td>''</td></tr>
+    <tr><td>created_at</td><td>timestamptz</td><td>now()</td></tr>
+  </tbody>
+</table>
+
+<p>Both tables have Row Level Security enabled with open public policies (select/insert/update/delete) and realtime enabled via <code>supabase_realtime</code> publication.</p>
+
+<h2>Architecture</h2>
+
+<h3>Views</h3>
+<p>The app has two views: <strong>Deals</strong> (Kanban board) and <strong>Contacts</strong> (table list).</p>
+<ul>
+  <li>Views are <code>&lt;div class="view"&gt;</code> elements inside <code>&lt;main&gt;</code>. Only one has the <code>active-view</code> class at a time.</li>
+  <li>Sidebar nav items have <code>data-view="deals"</code> or <code>data-view="contacts"</code> attributes.</li>
+  <li><code>switchView(viewName)</code> in <code>app.js</code> handles toggling.</li>
+</ul>
+
+<h3>Data Flow Pattern (same for deals and contacts)</h3>
+<ol>
+  <li><strong>Load</strong>: <code>loadDeals()</code> / <code>loadContacts()</code> — fetches from Supabase, maps to JS objects, calls render</li>
+  <li><strong>Render</strong>: <code>render()</code> / <code>renderContacts()</code> — reads the in-memory array, applies search filter, builds DOM</li>
+  <li><strong>Create/Update/Delete</strong>: optimistic UI update on the in-memory array, then persist to Supabase</li>
+  <li><strong>Realtime</strong>: <code>subscribeToChanges()</code> / <code>subscribeToContactChanges()</code> — listens for postgres_changes and updates the in-memory array + re-renders</li>
+  <li><strong>Seeding</strong>: If a table is empty on first load, sample data is auto-inserted</li>
+</ol>
+
+<h3>DB Mapping</h3>
+<p>JS uses camelCase, Supabase uses snake_case. Mapping functions:</p>
+<ul>
+  <li><code>mapFromDb()</code> / <code>mapToDb()</code> — for deals</li>
+  <li><code>contactFromDb()</code> / <code>contactToDb()</code> — for contacts</li>
+</ul>
+
+<h3>Modals</h3>
+<p>Each entity has its own modal overlay:</p>
+<ul>
+  <li>Deals: <code>#modalOverlay</code> with form <code>#dealForm</code></li>
+  <li>Contacts: <code>#contactModalOverlay</code> with form <code>#contactForm</code></li>
+</ul>
+<p>Open with <code>openDealModal(id)</code> or <code>openContactModal(id)</code>. Pass <code>null</code> for new, or a UUID to edit.</p>
+
+<h3>Pipeline Stages (Deals)</h3>
+<p>Defined in <code>STAGES</code> array at top of <code>app.js</code>:</p>
+<pre><code>lead → qualified → proposal → negotiation → closed-won → closed-lost</code></pre>
+<p>Deals are rendered as cards in a horizontal Kanban board with drag-and-drop between columns.</p>
+
+<h3>Search</h3>
+<p>Each view has its own search input with a debounced handler (200ms). Search filters the in-memory array and re-renders.</p>
+
+<h3>Keyboard Shortcuts</h3>
+<ul>
+  <li><code>N</code> — open new deal/contact modal (depending on current view)</li>
+  <li><code>Escape</code> — close any open modal</li>
+</ul>
+
+<h2>How to Add a New View</h2>
+<ol>
+  <li><strong>SQL</strong>: Add a new table in <code>supabase-setup.sql</code> with RLS policies and realtime</li>
+  <li><strong>HTML</strong> (<code>index.html</code>):
+    <ul>
+      <li>Add a nav item in <code>.sidebar-nav</code> with <code>data-view="yourview"</code></li>
+      <li>Add a <code>&lt;div id="yourView" class="view"&gt;</code> inside <code>&lt;main&gt;</code> with its own topbar and content area</li>
+      <li>Add a modal overlay for the entity form</li>
+    </ul>
+  </li>
+  <li><strong>CSS</strong> (<code>styles.css</code>): Add styles for the new view's content area</li>
+  <li><strong>JS</strong> (<code>app.js</code>):
+    <ul>
+      <li>Add <code>fromDb()</code> / <code>toDb()</code> mapping functions</li>
+      <li>Add <code>load</code>, <code>create</code>, <code>update</code>, <code>delete</code> async functions hitting Supabase</li>
+      <li>Add a render function</li>
+      <li>Add modal open/close/save/delete functions</li>
+      <li>Add a realtime subscription</li>
+      <li>Wire up event listeners in the <code>DOMContentLoaded</code> handler</li>
+      <li>Add the view to <code>switchView()</code></li>
+    </ul>
+  </li>
+</ol>
+
+<h2>Design Conventions</h2>
+<ul>
+  <li>Colors and spacing use CSS custom properties defined in <code>:root</code> (top of <code>styles.css</code>)</li>
+  <li>Primary color: <code>#6366f1</code> (indigo)</li>
+  <li>Font: system font stack (<code>-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto</code>)</li>
+  <li>Border radius: <code>8px</code> (standard), <code>12px</code> (large/cards)</li>
+  <li>All interactive elements have <code>150ms ease</code> transitions</li>
+  <li>Toast notifications via <code>showToast(message, type)</code> — types: <code>'info'</code>, <code>'error'</code></li>
+  <li>HTML is escaped via <code>escapeHtml()</code> before rendering user content to prevent XSS</li>
+</ul>
+
+</body>
+</html>
