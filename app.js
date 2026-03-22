@@ -668,26 +668,32 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('deleteDealBtn').addEventListener('click', deleteDeal);
   document.getElementById('searchInput').addEventListener('input', handleSearch);
 
-  // Contacts events
-  document.getElementById('addContactBtn').addEventListener('click', () => openContactModal(null));
-  document.getElementById('contactForm').addEventListener('submit', saveContact);
-  document.getElementById('contactCancelBtn').addEventListener('click', closeContactModal);
-  document.getElementById('contactModalClose').addEventListener('click', closeContactModal);
-  document.getElementById('contactModalOverlay').addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) closeContactModal();
+  // Contact drawer events
+  document.getElementById('addContactBtn').addEventListener('click', () => openContactDrawer(null));
+  document.getElementById('contactDrawerForm').addEventListener('submit', saveContact);
+  document.getElementById('drawerCloseBtn').addEventListener('click', closeContactDrawer);
+  document.getElementById('contactDrawerBackdrop').addEventListener('click', closeContactDrawer);
+  document.getElementById('drawerEditBtn').addEventListener('click', switchDrawerToEdit);
+  document.getElementById('drawerCancelEditBtn').addEventListener('click', () => {
+    if (drawerMode === 'create') {
+      closeContactDrawer();
+    } else {
+      // Return to view mode
+      openContactDrawer(selectedContactId);
+    }
   });
-  document.getElementById('deleteContactBtn').addEventListener('click', deleteContact);
+  document.getElementById('drawerDeleteBtn').addEventListener('click', deleteContact);
   document.getElementById('contactSearchInput').addEventListener('input', handleContactSearch);
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeDealModal();
-      closeContactModal();
+      closeContactDrawer();
     }
     if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !isInputFocused()) {
       e.preventDefault();
       if (currentView === 'deals') openDealModal(null);
-      else if (currentView === 'contacts') openContactModal(null);
+      else if (currentView === 'contacts') openContactDrawer(null);
     }
   });
 });
@@ -842,8 +848,19 @@ async function deleteContactInDb(id) {
 }
 
 // =========================================
-// CONTACTS — Rendering
+// CONTACTS — Rendering (Attio-style)
 // =========================================
+
+// Avatar color assignment based on name hash
+function getAvatarColorClass(name) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return 'avatar-color-' + (Math.abs(hash) % 8);
+}
+
+let selectedContactId = null;
 
 function renderContacts() {
   const searchTerm = document.getElementById('contactSearchInput').value.toLowerCase().trim();
@@ -876,22 +893,26 @@ function renderContacts() {
 
   filtered.forEach(contact => {
     const fullName = contact.firstName + ' ' + contact.lastName;
+    const colorClass = getAvatarColorClass(fullName);
     const tr = document.createElement('tr');
     tr.dataset.contactId = contact.id;
+    if (contact.id === selectedContactId) {
+      tr.classList.add('selected-row');
+    }
     tr.innerHTML = `
       <td>
         <div class="contact-name-cell">
-          <div class="contact-avatar">${getInitials(fullName)}</div>
+          <div class="contact-avatar ${colorClass}">${getInitials(fullName)}</div>
           <span>${escapeHtml(fullName)}</span>
         </div>
       </td>
-      <td class="contact-email">${escapeHtml(contact.email)}</td>
-      <td class="contact-phone">${escapeHtml(contact.phone)}</td>
-      <td class="contact-company-cell">${escapeHtml(contact.company)}</td>
-      <td class="contact-title-cell">${escapeHtml(contact.title)}</td>
-      <td class="contact-date-cell">${formatContactDate(contact.createdAt)}</td>
+      <td class="contact-email">${escapeHtml(contact.email || '—')}</td>
+      <td class="contact-phone col-hide-mobile">${escapeHtml(contact.phone || '—')}</td>
+      <td class="contact-company-cell">${contact.company ? `<span class="contact-company-badge"><span class="company-dot"></span>${escapeHtml(contact.company)}</span>` : '<span style="color:var(--text-muted)">—</span>'}</td>
+      <td class="contact-title-cell col-hide-mobile">${escapeHtml(contact.title || '—')}</td>
+      <td class="contact-date-cell col-hide-mobile">${formatContactDate(contact.createdAt)}</td>
     `;
-    tr.addEventListener('click', () => openContactModal(contact.id));
+    tr.addEventListener('click', () => openContactDrawer(contact.id));
     tbody.appendChild(tr);
   });
 }
@@ -903,66 +924,143 @@ function formatContactDate(dateStr) {
 }
 
 // =========================================
-// CONTACTS — Modal / CRUD
+// CONTACTS — Drawer / CRUD (Attio-style)
 // =========================================
 
-function openContactModal(contactId) {
-  const modal = document.getElementById('contactModalOverlay');
-  const form = document.getElementById('contactForm');
-  const title = document.getElementById('contactModalTitle');
-  const deleteBtn = document.getElementById('deleteContactBtn');
+let drawerMode = 'view'; // 'view' | 'edit' | 'create'
 
-  form.reset();
+function openContactDrawer(contactId) {
+  const overlay = document.getElementById('contactDrawerOverlay');
+  const viewBody = document.getElementById('drawerBody');
+  const editForm = document.getElementById('contactDrawerForm');
+  const editBtn = document.getElementById('drawerEditBtn');
 
   if (contactId) {
     const contact = contacts.find(c => c.id === contactId);
     if (!contact) return;
 
-    title.textContent = 'Edit Contact';
-    document.getElementById('contactId').value = contact.id;
-    document.getElementById('contactFirstName').value = contact.firstName;
-    document.getElementById('contactLastName').value = contact.lastName;
-    document.getElementById('contactEmail').value = contact.email;
-    document.getElementById('contactPhone').value = contact.phone;
-    document.getElementById('contactCompany').value = contact.company;
-    document.getElementById('contactTitle').value = contact.title;
-    document.getElementById('contactNotes').value = contact.notes;
-    deleteBtn.style.display = 'inline-flex';
+    selectedContactId = contactId;
+    renderContacts(); // highlight selected row
+
+    // Populate view mode
+    const fullName = contact.firstName + ' ' + contact.lastName;
+    const colorClass = getAvatarColorClass(fullName);
+    const avatar = document.getElementById('drawerAvatar');
+    avatar.className = 'drawer-avatar ' + colorClass;
+    avatar.textContent = getInitials(fullName);
+
+    document.getElementById('drawerName').textContent = fullName;
+    document.getElementById('drawerTitle').textContent = contact.title || '';
+    document.getElementById('drawerCompany').textContent = contact.company || '';
+
+    document.getElementById('drawerEmailValue').innerHTML = contact.email
+      ? `<a href="mailto:${escapeHtml(contact.email)}">${escapeHtml(contact.email)}</a>`
+      : '<span class="empty">Not set</span>';
+    document.getElementById('drawerPhoneValue').innerHTML = contact.phone
+      ? `<a href="tel:${escapeHtml(contact.phone)}">${escapeHtml(contact.phone)}</a>`
+      : '<span class="empty">Not set</span>';
+    document.getElementById('drawerCompanyValue').textContent = contact.company || '';
+    document.getElementById('drawerCompanyValue').className = 'drawer-field-value' + (contact.company ? '' : ' empty');
+    if (!contact.company) document.getElementById('drawerCompanyValue').textContent = 'Not set';
+    document.getElementById('drawerTitleValue').textContent = contact.title || '';
+    document.getElementById('drawerTitleValue').className = 'drawer-field-value' + (contact.title ? '' : ' empty');
+    if (!contact.title) document.getElementById('drawerTitleValue').textContent = 'Not set';
+    document.getElementById('drawerDateValue').textContent = formatContactDate(contact.createdAt);
+
+    document.getElementById('drawerNotesValue').textContent = contact.notes || '';
+    document.getElementById('drawerNotesValue').className = 'drawer-field-value' + (contact.notes ? '' : ' empty');
+    if (!contact.notes) document.getElementById('drawerNotesValue').textContent = 'No notes yet';
+
+    // Email/Call buttons
+    document.getElementById('drawerEmailBtn').onclick = () => {
+      if (contact.email) window.location.href = 'mailto:' + contact.email;
+    };
+    document.getElementById('drawerCallBtn').onclick = () => {
+      if (contact.phone) window.location.href = 'tel:' + contact.phone;
+    };
+
+    // Show view mode
+    drawerMode = 'view';
+    viewBody.style.display = '';
+    editForm.style.display = 'none';
+    editBtn.style.display = '';
   } else {
-    title.textContent = 'New Contact';
-    document.getElementById('contactId').value = '';
-    deleteBtn.style.display = 'none';
+    // New contact → go straight to edit mode
+    selectedContactId = null;
+    drawerMode = 'create';
+    viewBody.style.display = 'none';
+    editForm.style.display = '';
+    editBtn.style.display = 'none';
+
+    document.getElementById('contactDrawerForm').reset();
+    document.getElementById('drawerContactId').value = '';
+    document.getElementById('drawerDeleteBtn').style.display = 'none';
+    setTimeout(() => document.getElementById('drawerFirstName').focus(), 200);
   }
 
-  modal.classList.add('active');
-  setTimeout(() => document.getElementById('contactFirstName').focus(), 100);
+  overlay.classList.add('active');
+}
+
+function switchDrawerToEdit() {
+  const contact = contacts.find(c => c.id === selectedContactId);
+  if (!contact) return;
+
+  drawerMode = 'edit';
+  document.getElementById('drawerBody').style.display = 'none';
+  document.getElementById('contactDrawerForm').style.display = '';
+  document.getElementById('drawerEditBtn').style.display = 'none';
+
+  // Populate form
+  document.getElementById('drawerContactId').value = contact.id;
+  document.getElementById('drawerFirstName').value = contact.firstName;
+  document.getElementById('drawerLastName').value = contact.lastName;
+  document.getElementById('drawerEditEmail').value = contact.email;
+  document.getElementById('drawerEditPhone').value = contact.phone;
+  document.getElementById('drawerEditCompany').value = contact.company;
+  document.getElementById('drawerEditTitle').value = contact.title;
+  document.getElementById('drawerEditNotes').value = contact.notes;
+  document.getElementById('drawerDeleteBtn').style.display = 'inline-flex';
+
+  setTimeout(() => document.getElementById('drawerFirstName').focus(), 100);
+}
+
+function closeContactDrawer() {
+  document.getElementById('contactDrawerOverlay').classList.remove('active');
+  selectedContactId = null;
+  drawerMode = 'view';
+  renderContacts();
+}
+
+// Keep old function name for backward compatibility with keyboard shortcut
+function openContactModal(contactId) {
+  openContactDrawer(contactId);
 }
 
 function closeContactModal() {
-  document.getElementById('contactModalOverlay').classList.remove('active');
+  closeContactDrawer();
 }
 
 async function saveContact(e) {
   e.preventDefault();
 
-  const saveBtn = document.getElementById('saveContactBtn');
+  const saveBtn = document.getElementById('drawerSaveBtn');
   saveBtn.disabled = true;
   saveBtn.textContent = 'Saving...';
 
-  const id = document.getElementById('contactId').value;
+  const id = document.getElementById('drawerContactId').value;
   const contactData = {
-    firstName: document.getElementById('contactFirstName').value.trim(),
-    lastName: document.getElementById('contactLastName').value.trim(),
-    email: document.getElementById('contactEmail').value.trim(),
-    phone: document.getElementById('contactPhone').value.trim(),
-    company: document.getElementById('contactCompany').value.trim(),
-    title: document.getElementById('contactTitle').value.trim(),
-    notes: document.getElementById('contactNotes').value.trim(),
+    firstName: document.getElementById('drawerFirstName').value.trim(),
+    lastName: document.getElementById('drawerLastName').value.trim(),
+    email: document.getElementById('drawerEditEmail').value.trim(),
+    phone: document.getElementById('drawerEditPhone').value.trim(),
+    company: document.getElementById('drawerEditCompany').value.trim(),
+    title: document.getElementById('drawerEditTitle').value.trim(),
+    notes: document.getElementById('drawerEditNotes').value.trim(),
   };
 
   if (!contactData.firstName || !contactData.lastName) {
     saveBtn.disabled = false;
-    saveBtn.textContent = 'Save Contact';
+    saveBtn.textContent = 'Save';
     return;
   }
 
@@ -973,25 +1071,36 @@ async function saveContact(e) {
       if (index !== -1) {
         contacts[index] = { ...contacts[index], ...contactData };
       }
+      // Refresh drawer view with updated data
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save';
+      selectedContactId = id;
+      openContactDrawer(id);
+      renderContacts();
+      return;
     }
   } else {
     const newContact = await createContactInDb(contactData);
     if (newContact) {
       contacts.unshift(newContact);
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save';
+      selectedContactId = newContact.id;
+      openContactDrawer(newContact.id);
+      renderContacts();
+      return;
     }
   }
 
   saveBtn.disabled = false;
-  saveBtn.textContent = 'Save Contact';
-  closeContactModal();
-  renderContacts();
+  saveBtn.textContent = 'Save';
 }
 
 async function deleteContact() {
-  const id = document.getElementById('contactId').value;
+  const id = document.getElementById('drawerContactId').value;
   if (!id) return;
 
-  const deleteBtn = document.getElementById('deleteContactBtn');
+  const deleteBtn = document.getElementById('drawerDeleteBtn');
   deleteBtn.disabled = true;
   deleteBtn.textContent = 'Deleting...';
 
@@ -1002,7 +1111,7 @@ async function deleteContact() {
 
   deleteBtn.disabled = false;
   deleteBtn.textContent = 'Delete';
-  closeContactModal();
+  closeContactDrawer();
   renderContacts();
 }
 

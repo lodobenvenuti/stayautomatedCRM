@@ -74,10 +74,10 @@
               <tr>
                 <th>Name</th>
                 <th>Email</th>
-                <th>Phone</th>
+                <th class="col-hide-mobile">Phone</th>
                 <th>Company</th>
-                <th>Title</th>
-                <th>Added</th>
+                <th class="col-hide-mobile">Title</th>
+                <th class="col-hide-mobile">Added</th>
               </tr>
             </thead>
             <tbody id="contactsBody">
@@ -161,52 +161,136 @@
     </div>
   </div>
 
-  <!-- Contact Modal -->
-  <div class="modal-overlay" id="contactModalOverlay">
-    <div class="modal" id="contactModal">
-      <div class="modal-header">
-        <h2 id="contactModalTitle">New Contact</h2>
-        <button class="modal-close" id="contactModalClose">&times;</button>
+  <!-- Contact Detail Drawer -->
+  <div class="contact-drawer-overlay" id="contactDrawerOverlay">
+    <div class="contact-drawer-backdrop" id="contactDrawerBackdrop"></div>
+    <div class="contact-drawer" id="contactDrawer">
+      <div class="drawer-header">
+        <div class="drawer-header-actions">
+          <button class="drawer-header-btn" id="drawerEditBtn" title="Edit contact">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+          </button>
+        </div>
+        <div class="drawer-header-actions">
+          <button class="drawer-header-btn" id="drawerCloseBtn" title="Close">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
       </div>
-      <form id="contactForm" class="modal-body">
-        <div class="form-row">
-          <div class="form-group">
-            <label for="contactFirstName">First Name *</label>
-            <input type="text" id="contactFirstName" required placeholder="First name" />
-          </div>
-          <div class="form-group">
-            <label for="contactLastName">Last Name *</label>
-            <input type="text" id="contactLastName" required placeholder="Last name" />
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="contactEmail">Email</label>
-          <input type="email" id="contactEmail" placeholder="email@example.com" />
-        </div>
-        <div class="form-group">
-          <label for="contactPhone">Phone</label>
-          <input type="tel" id="contactPhone" placeholder="+1 (555) 000-0000" />
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="contactCompany">Company</label>
-            <input type="text" id="contactCompany" placeholder="Company name" />
-          </div>
-          <div class="form-group">
-            <label for="contactTitle">Title</label>
-            <input type="text" id="contactTitle" placeholder="Job title" />
+
+      <div class="drawer-body" id="drawerBody">
+        <!-- Profile Header -->
+        <div class="drawer-profile">
+          <div class="drawer-avatar" id="drawerAvatar"></div>
+          <div class="drawer-profile-name" id="drawerName"></div>
+          <div class="drawer-profile-title" id="drawerTitle"></div>
+          <div class="drawer-profile-company" id="drawerCompany"></div>
+          <div class="drawer-quick-actions">
+            <button class="drawer-quick-btn" id="drawerEmailBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+              Email
+            </button>
+            <button class="drawer-quick-btn" id="drawerCallBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              Call
+            </button>
           </div>
         </div>
-        <div class="form-group">
-          <label for="contactNotes">Notes</label>
-          <textarea id="contactNotes" rows="3" placeholder="Add any notes..."></textarea>
+
+        <!-- Contact Info Section -->
+        <div class="drawer-section" id="drawerInfoSection">
+          <div class="drawer-section-title">Contact Information</div>
+          <div class="drawer-field">
+            <svg class="drawer-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            <div class="drawer-field-content">
+              <div class="drawer-field-label">Email</div>
+              <div class="drawer-field-value" id="drawerEmailValue"></div>
+            </div>
+          </div>
+          <div class="drawer-field">
+            <svg class="drawer-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            <div class="drawer-field-content">
+              <div class="drawer-field-label">Phone</div>
+              <div class="drawer-field-value" id="drawerPhoneValue"></div>
+            </div>
+          </div>
+          <div class="drawer-field">
+            <svg class="drawer-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+            <div class="drawer-field-content">
+              <div class="drawer-field-label">Company</div>
+              <div class="drawer-field-value" id="drawerCompanyValue"></div>
+            </div>
+          </div>
+          <div class="drawer-field">
+            <svg class="drawer-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+            <div class="drawer-field-content">
+              <div class="drawer-field-label">Title</div>
+              <div class="drawer-field-value" id="drawerTitleValue"></div>
+            </div>
+          </div>
+          <div class="drawer-field">
+            <svg class="drawer-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+            <div class="drawer-field-content">
+              <div class="drawer-field-label">Added</div>
+              <div class="drawer-field-value" id="drawerDateValue"></div>
+            </div>
+          </div>
         </div>
-        <input type="hidden" id="contactId" />
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" id="deleteContactBtn" style="display:none;">Delete</button>
-          <div class="modal-footer-right">
-            <button type="button" class="btn btn-secondary" id="contactCancelBtn">Cancel</button>
-            <button type="submit" class="btn btn-primary" id="saveContactBtn">Save Contact</button>
+
+        <!-- Notes Section -->
+        <div class="drawer-section">
+          <div class="drawer-section-title">Notes</div>
+          <div id="drawerNotesValue" class="drawer-field-value"></div>
+        </div>
+      </div>
+
+      <!-- Edit mode (hidden by default) -->
+      <form id="contactDrawerForm" style="display:none;">
+        <div class="drawer-body">
+          <div class="drawer-section" style="border-top:none; padding-top:24px;">
+            <div class="drawer-section-title">Edit Contact</div>
+            <div class="form-row" style="margin-bottom:12px;">
+              <div class="form-group">
+                <label for="drawerFirstName">First Name *</label>
+                <input type="text" id="drawerFirstName" required placeholder="First name" />
+              </div>
+              <div class="form-group">
+                <label for="drawerLastName">Last Name *</label>
+                <input type="text" id="drawerLastName" required placeholder="Last name" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="drawerEditEmail">Email</label>
+              <input type="email" id="drawerEditEmail" placeholder="email@example.com" />
+            </div>
+            <div class="form-group">
+              <label for="drawerEditPhone">Phone</label>
+              <input type="tel" id="drawerEditPhone" placeholder="+1 (555) 000-0000" />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="drawerEditCompany">Company</label>
+                <input type="text" id="drawerEditCompany" placeholder="Company name" />
+              </div>
+              <div class="form-group">
+                <label for="drawerEditTitle">Title</label>
+                <input type="text" id="drawerEditTitle" placeholder="Job title" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="drawerEditNotes">Notes</label>
+              <textarea id="drawerEditNotes" rows="4" placeholder="Add any notes..."></textarea>
+            </div>
+          </div>
+        </div>
+        <input type="hidden" id="drawerContactId" />
+        <div class="drawer-footer">
+          <div class="drawer-footer-left">
+            <button type="button" class="btn btn-ghost" id="drawerDeleteBtn" style="display:none;">Delete</button>
+          </div>
+          <div class="drawer-footer-right">
+            <button type="button" class="btn btn-secondary" id="drawerCancelEditBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="drawerSaveBtn">Save</button>
           </div>
         </div>
       </form>
